@@ -45,6 +45,7 @@ namespace CityGen
 
         public static void Remove(CityGenerator gen)
         {
+            ProceduralTerrainTexturer.RestoreUnityTerrain(gen);
             var state = gen.terrainState;
             if (state == null || !state.applied || gen.gradedTerrain == null) return;
             var terrain = gen.gradedTerrain.GetComponent<Terrain>();

@@ -138,6 +138,55 @@ namespace CityGen
             return grid;
         }
 
+        public static string ApplyTexturesOnly(CityGenerator gen)
+        {
+            Validate(gen);
+            if (gen.textures == null || !gen.textures.enabled)
+                return "Enable procedural textures first.";
+            var grid = ReadTerrain(gen.terrain, gen.settings.meshResolution);
+            var lines = new List<Line>();
+            var cityAreas = new List<(Vector2 center, float radius)>();
+
+            // Reuse generated streets/highways & city areas when available so Apply Textures Only covers all roads
+            if (gen.terrainState != null && gen.terrainState.savedRoadSegments != null && gen.terrainState.savedRoadSegments.Count > 0)
+            {
+                foreach (var seg in gen.terrainState.savedRoadSegments)
+                    lines.Add(new Line(new List<Vector2> { seg.a, seg.b }, seg.width, seg.kind));
+            }
+            if (gen.terrainState != null && gen.terrainState.savedCityAreas != null && gen.terrainState.savedCityAreas.Count > 0)
+            {
+                foreach (var area in gen.terrainState.savedCityAreas)
+                    cityAreas.Add((area.center, area.radius));
+            }
+            else
+            {
+                foreach (var m in gen.GetComponentsInChildren<CityMarker>())
+                    cityAreas.Add((Flat(m.transform.position), m.radius));
+            }
+            foreach (var path in gen.GetComponentsInChildren<RoadPath>())
+            {
+                var pts = path.WorldPolyline().Select(Flat).ToList();
+                if (pts.Count > 1) lines.Add(new Line(pts, path.width > 0 ? path.width : gen.settings.streetWidth, 2));
+            }
+            var unityTerrain = gen.terrain.GetComponent<Terrain>();
+            if (unityTerrain != null)
+            {
+                ProceduralTerrainTexturer.ApplyToUnityTerrain(gen, unityTerrain, grid, lines, cityAreas);
+            }
+            else
+            {
+                var mat = ProceduralTerrainTexturer.BakeMeshMaterial(gen, grid, lines, cityAreas);
+                if (mat != null && gen.output != null)
+                {
+                    var copy = gen.output.transform.Find("CityGen Terrain");
+                    var r = copy != null ? copy.GetComponent<MeshRenderer>() : null;
+                    if (r != null) r.sharedMaterial = mat;
+                }
+            }
+            EditorSceneManager.MarkSceneDirty(gen.gameObject.scene);
+            return "Procedural terrain textures applied.";
+        }
+
         static void WriteTerrain(CityGenerator gen, CityResult result, Transform parent)
         {
             var grid = result.terrain;
@@ -145,6 +194,9 @@ namespace CityGen
             if (source != null)
             {
                 TerrainGrader.Apply(gen, source, grid, result.lines);
+                ProceduralTerrainTexturer.SaveMaskData(gen, result.lines, result.cityAreas);
+                if (gen.textures != null && gen.textures.enabled && gen.textures.applyOnGenerate)
+                    ProceduralTerrainTexturer.ApplyToUnityTerrain(gen, source, grid, result.lines, result.cityAreas);
                 return;
             }
             var data = new MeshData();
@@ -163,8 +215,11 @@ namespace CityGen
                     data.triangles.AddRange(new[] { k, k + grid.nx + 1, k + 1, k, k + grid.nx, k + grid.nx + 1 });
                 }
             var renderer = gen.terrain.GetComponent<MeshRenderer>();
-            var mat = renderer != null && renderer.sharedMaterial != null ? renderer.sharedMaterial
-                : Pick(gen.groundMaterial, "CG Ground", new Color(0.25f, 0.4f, 0.18f));
+            Material baked = (gen.textures != null && gen.textures.enabled && gen.textures.applyOnGenerate)
+                ? ProceduralTerrainTexturer.BakeMeshMaterial(gen, grid, result.lines, result.cityAreas) : null;
+            var mat = baked != null ? baked
+                : (renderer != null && renderer.sharedMaterial != null ? renderer.sharedMaterial
+                   : Pick(gen.groundMaterial, "CG Ground", new Color(0.25f, 0.4f, 0.18f)));
             var copy = MeshObject("CityGen Terrain", data, mat, parent, true);
             copy.name = "CityGen Terrain";
             copy.layer = gen.terrain.layer;

@@ -22,6 +22,7 @@ namespace CityGen
                         junctions = new MeshData(), kerbs = new MeshData(), foundations = new MeshData();
         public List<Placement> buildings = new List<Placement>();
         public List<Line> lines;
+        public List<(Vector2 center, float radius)> cityAreas = new List<(Vector2, float)>();
         public int cityCount, highwayCount, junctionCount;
         public float steepest;
     }
@@ -49,6 +50,9 @@ namespace CityGen
 
             progress?.Invoke("Routing highways", 0.15f);
             var result = new CityResult { cityCount = cities.Count, lines = lines };
+            foreach (var city in cities)
+                foreach (var disc in city.discs)
+                    result.cityAreas.Add((disc.pos, disc.radius));
             var built = new List<List<Vector2>>();
             foreach (var (i, j) in Highways.Links(cities))
             {

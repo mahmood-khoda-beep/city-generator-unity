@@ -65,6 +65,8 @@ namespace CityGen
                 return;
             }
 
+            if (ProceduralTerrainTexturer.EnsureDefaultLayers(gen.textures))
+                EditorUtility.SetDirty(gen);
             var so = new SerializedObject(gen);
             so.Update();
             EditorGUILayout.PropertyField(so.FindProperty("terrain"));
@@ -82,12 +84,20 @@ namespace CityGen
             for (bool enter = true; child.NextVisible(enter) && !SerializedProperty.EqualContents(child, end); enter = false)
                 EditorGUILayout.PropertyField(child, true);
             EditorGUILayout.Space();
+            EditorGUILayout.Space();
+            EditorGUILayout.PropertyField(so.FindProperty("textures"), new GUIContent("Procedural Terrain Textures"), true);
+            EditorGUILayout.Space();
             foreach (var name in new[] { "streetMaterial", "highwayMaterial", "markingMaterial", "concreteMaterial", "groundMaterial" })
                 EditorGUILayout.PropertyField(so.FindProperty(name));
             so.ApplyModifiedProperties();
 
             EditorGUILayout.Space();
             if (GUILayout.Button("Generate Cities", GUILayout.Height(30))) Run(gen);
+            if (GUILayout.Button("Apply Textures Only"))
+            {
+                try { status = CityBuilder.ApplyTexturesOnly(gen); }
+                catch (InvalidOperationException e) { status = e.Message; Debug.LogWarning("CityGen: " + e.Message); }
+            }
             bool was = autoUpdate;
             autoUpdate = EditorGUILayout.Toggle("Auto Update", autoUpdate);
             if (autoUpdate && !was) signature = 0;
@@ -171,6 +181,7 @@ namespace CityGen
             unchecked
             {
                 int h = JsonUtility.ToJson(gen.settings).GetHashCode();
+                Mix(JsonUtility.ToJson(gen.textures));
                 void Mix(object o) => h = h * 31 + (o == null ? 0 : o.GetHashCode());
                 Mix(gen.terrain);
                 Mix(gen.terrain.transform.localToWorldMatrix);
