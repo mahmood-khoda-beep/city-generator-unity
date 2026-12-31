@@ -16,6 +16,7 @@ namespace CityGen
 
             var data = new TerrainData { heightmapResolution = 513 };
             data.size = new Vector3(1000, 100, 1000);
+            data.SetDetailResolution(1024, 32);
             var heights = new float[513, 513];
             for (int j = 0; j < 513; j++)
                 for (int i = 0; i < 513; i++)
