@@ -635,9 +635,8 @@ namespace CityGen
         public static void SaveMaskData(CityGenerator gen, List<Line> lines, List<(Vector2 center, float radius)> cityAreas)
         {
             var terrain = gen.terrain != null ? gen.terrain.GetComponent<Terrain>() : null;
-            if (terrain == null) return;
             EnsureFolders();
-            var state = EnsureState(gen, terrain.terrainData);
+            var state = EnsureState(gen, terrain != null ? terrain.terrainData : null);
             state.savedRoadSegments.Clear();
             if (lines != null)
             {
@@ -762,11 +761,12 @@ namespace CityGen
                 AssetDatabase.CreateFolder(AssetFolder, "Layers");
         }
 
-        static TerrainState EnsureState(CityGenerator gen, TerrainData data)
+        internal static TerrainState EnsureState(CityGenerator gen, TerrainData data)
         {
             var state = gen.terrainState;
             if (state == null)
             {
+                EnsureFolders();
                 state = ScriptableObject.CreateInstance<TerrainState>();
                 AssetDatabase.CreateAsset(state, AssetDatabase.GenerateUniqueAssetPath(AssetFolder + "/TerrainState.asset"));
                 gen.terrainState = state;

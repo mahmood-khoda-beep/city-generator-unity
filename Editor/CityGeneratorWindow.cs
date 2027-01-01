@@ -67,6 +67,8 @@ namespace CityGen
 
             if (ProceduralTerrainTexturer.EnsureDefaultLayers(gen.textures))
                 EditorUtility.SetDirty(gen);
+            if (TreeScatterer.EnsureDefaults(gen.trees))
+                EditorUtility.SetDirty(gen);
             var so = new SerializedObject(gen);
             so.Update();
             EditorGUILayout.PropertyField(so.FindProperty("terrain"));
@@ -87,6 +89,8 @@ namespace CityGen
             EditorGUILayout.Space();
             EditorGUILayout.PropertyField(so.FindProperty("textures"), new GUIContent("Procedural Terrain Textures"), true);
             EditorGUILayout.Space();
+            EditorGUILayout.PropertyField(so.FindProperty("trees"), new GUIContent("Procedural Trees"), true);
+            EditorGUILayout.Space();
             foreach (var name in new[] { "streetMaterial", "highwayMaterial", "markingMaterial", "concreteMaterial", "groundMaterial" })
                 EditorGUILayout.PropertyField(so.FindProperty(name));
             so.ApplyModifiedProperties();
@@ -96,6 +100,11 @@ namespace CityGen
             if (GUILayout.Button("Apply Textures Only"))
             {
                 try { status = CityBuilder.ApplyTexturesOnly(gen); }
+                catch (InvalidOperationException e) { status = e.Message; Debug.LogWarning("CityGen: " + e.Message); }
+            }
+            if (GUILayout.Button("Apply Trees Only"))
+            {
+                try { status = CityBuilder.ApplyTreesOnly(gen); }
                 catch (InvalidOperationException e) { status = e.Message; Debug.LogWarning("CityGen: " + e.Message); }
             }
             bool was = autoUpdate;
@@ -183,6 +192,7 @@ namespace CityGen
                 int h = JsonUtility.ToJson(gen.settings).GetHashCode();
                 Mix(JsonUtility.ToJson(gen.textures));
                 void Mix(object o) => h = h * 31 + (o == null ? 0 : o.GetHashCode());
+                Mix(JsonUtility.ToJson(gen.trees));
                 Mix(gen.terrain);
                 Mix(gen.terrain.transform.localToWorldMatrix);
                 foreach (var b in gen.buildings) Mix(b);

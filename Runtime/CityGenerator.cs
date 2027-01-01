@@ -11,6 +11,7 @@ namespace CityGen
         public List<GameObject> buildings = new List<GameObject>();
         public CityGeneratorSettings settings = new CityGeneratorSettings();
         public ProceduralTextureSettings textures = new ProceduralTextureSettings();
+        public TreeSettings trees = new TreeSettings();
         public Material streetMaterial, highwayMaterial, markingMaterial, concreteMaterial, groundMaterial;
 
         [HideInInspector] public GameObject output;

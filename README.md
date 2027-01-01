@@ -19,6 +19,12 @@ In an empty scene, click **Create Demo Scene**, then **Generate Cities**.
 
 **Add Road** creates a hand drawn road: select it and drag its points.
 
+## Trees
+Under **Procedural Trees**, each layer has a prefab, a density, and range sliders for
+**Height** (0 = lowest ground, 1 = highest) and **Slope** (degrees). Click
+**Apply Trees Only**, or leave **Apply On Generate** ticked. On a Unity Terrain the
+prefab needs a MeshRenderer or LODGroup on its root. Trees you paint yourself are kept.
+
 ## How it behaves
 - **Unity Terrain:** the city is cut into your terrain itself, so you can sculpt it
   with the brushes at any time. Click **Generate Cities** again (or use Auto Update)

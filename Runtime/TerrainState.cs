@@ -11,6 +11,9 @@ namespace CityGen
         public float originalY, originalHeight;            // position.y and size.y before grading
         [HideInInspector] public float[] ground, graded;   // world heights without / with the city
         public List<TreeInstance> removedTrees = new List<TreeInstance>();
+        public TerrainData treeData;                       // set while generated trees are planted
+        [HideInInspector] public List<Vector2> plantedTrees = new List<Vector2>();
+        public List<GameObject> addedTreePrefabs = new List<GameObject>();
         public bool texturesApplied;
         public TerrainLayer[] originalLayers;
         public int originalAlphamapRes, originalAlphamapLayers;

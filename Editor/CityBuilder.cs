@@ -43,22 +43,35 @@ namespace CityGen
             input.models = models.Select(m => m.footprint).ToList();
 
             CityResult result;
+            string trees = null;
             try
             {
                 result = Pipeline.Run(input, (text, t) => EditorUtility.DisplayProgressBar("City Generator", text, t));
                 EditorUtility.DisplayProgressBar("City Generator", "Creating objects", 0.95f);
                 Write(gen, result, models);
+                if (result.graded) ProceduralTerrainTexturer.SaveMaskData(gen, result.lines, result.cityAreas);
+                if (gen.trees.enabled && gen.trees.applyOnGenerate)
+                    trees = TreeScatterer.Plant(gen, CurrentGround(gen), result.lines, result.cityAreas);
             }
             finally { EditorUtility.ClearProgressBar(); }
             EditorSceneManager.MarkSceneDirty(gen.gameObject.scene);
             return $"{result.cityCount} cities, {result.highwayCount} highways, {result.junctionCount} junctions, " +
-                   $"{result.buildings.Count} buildings, steepest highway {result.steepest * 100:0}%";
+                   $"{result.buildings.Count} buildings, steepest highway {result.steepest * 100:0}%" +
+                   (trees != null ? "\n" + trees : "");
         }
 
         public static void Clear(CityGenerator gen)
         {
             Undo.RecordObject(gen, "Clear City");
+            TreeScatterer.Remove(gen); // before the grader puts back trees it took off roads
             TerrainGrader.Remove(gen);
+            if (gen.terrainState != null)
+            {
+                Undo.RecordObject(gen.terrainState, "Clear City");
+                gen.terrainState.savedRoadSegments.Clear();
+                gen.terrainState.savedCityAreas.Clear();
+                EditorUtility.SetDirty(gen.terrainState);
+            }
             if (gen.output != null) Undo.DestroyObjectImmediate(gen.output);
             if (gen.hiddenTerrain != null)
             {
@@ -144,8 +157,48 @@ namespace CityGen
             if (gen.textures == null || !gen.textures.enabled)
                 return "Enable procedural textures first.";
             var grid = ReadTerrain(gen.terrain, gen.settings.meshResolution);
-            var lines = new List<Line>();
-            var cityAreas = new List<(Vector2 center, float radius)>();
+            CollectMasks(gen, out var lines, out var cityAreas);
+            var unityTerrain = gen.terrain.GetComponent<Terrain>();
+            if (unityTerrain != null)
+            {
+                ProceduralTerrainTexturer.ApplyToUnityTerrain(gen, unityTerrain, grid, lines, cityAreas);
+            }
+            else
+            {
+                var mat = ProceduralTerrainTexturer.BakeMeshMaterial(gen, grid, lines, cityAreas);
+                if (mat != null && gen.output != null)
+                {
+                    var copy = gen.output.transform.Find("CityGen Terrain");
+                    var r = copy != null ? copy.GetComponent<MeshRenderer>() : null;
+                    if (r != null) r.sharedMaterial = mat;
+                }
+            }
+            EditorSceneManager.MarkSceneDirty(gen.gameObject.scene);
+            return "Procedural terrain textures applied.";
+        }
+
+        public static string ApplyTreesOnly(CityGenerator gen)
+        {
+            Validate(gen);
+            CollectMasks(gen, out var lines, out var cityAreas);
+            var report = TreeScatterer.Plant(gen, CurrentGround(gen), lines, cityAreas);
+            EditorSceneManager.MarkSceneDirty(gen.gameObject.scene);
+            return report;
+        }
+
+        /// <summary>The ground as it is now: the graded copy of a mesh terrain if there is one.</summary>
+        static HeightGrid CurrentGround(CityGenerator gen)
+        {
+            var copy = gen.output != null ? gen.output.transform.Find("CityGen Terrain") : null;
+            return ReadTerrain(copy != null ? copy.gameObject : gen.terrain, gen.settings.meshResolution);
+        }
+
+        /// <summary>Roads and city circles, for painting textures and keeping trees off them.</summary>
+        static void CollectMasks(CityGenerator gen, out List<Line> lines,
+            out List<(Vector2 center, float radius)> cityAreas)
+        {
+            lines = new List<Line>();
+            cityAreas = new List<(Vector2 center, float radius)>();
 
             // Reuse generated streets/highways & city areas when available so Apply Textures Only covers all roads
             if (gen.terrainState != null && gen.terrainState.savedRoadSegments != null && gen.terrainState.savedRoadSegments.Count > 0)
@@ -168,23 +221,6 @@ namespace CityGen
                 var pts = path.WorldPolyline().Select(Flat).ToList();
                 if (pts.Count > 1) lines.Add(new Line(pts, path.width > 0 ? path.width : gen.settings.streetWidth, 2));
             }
-            var unityTerrain = gen.terrain.GetComponent<Terrain>();
-            if (unityTerrain != null)
-            {
-                ProceduralTerrainTexturer.ApplyToUnityTerrain(gen, unityTerrain, grid, lines, cityAreas);
-            }
-            else
-            {
-                var mat = ProceduralTerrainTexturer.BakeMeshMaterial(gen, grid, lines, cityAreas);
-                if (mat != null && gen.output != null)
-                {
-                    var copy = gen.output.transform.Find("CityGen Terrain");
-                    var r = copy != null ? copy.GetComponent<MeshRenderer>() : null;
-                    if (r != null) r.sharedMaterial = mat;
-                }
-            }
-            EditorSceneManager.MarkSceneDirty(gen.gameObject.scene);
-            return "Procedural terrain textures applied.";
         }
 
         static void WriteTerrain(CityGenerator gen, CityResult result, Transform parent)
@@ -194,7 +230,6 @@ namespace CityGen
             if (source != null)
             {
                 TerrainGrader.Apply(gen, source, grid, result.lines);
-                ProceduralTerrainTexturer.SaveMaskData(gen, result.lines, result.cityAreas);
                 if (gen.textures != null && gen.textures.enabled && gen.textures.applyOnGenerate)
                     ProceduralTerrainTexturer.ApplyToUnityTerrain(gen, source, grid, result.lines, result.cityAreas);
                 return;
