@@ -119,6 +119,7 @@ namespace CityGen
                 var layer = layers[k];
                 var random = new System.Random(unchecked(cfg.seed * 7919 + k));
                 float Next() => (float)random.NextDouble();
+                int noiseSeed = cfg.seed + cfg.layers.IndexOf(layer); // matches the preview
                 // one candidate per cell, jittered, so trees cover the ground evenly
                 float cell = Mathf.Sqrt(10000f / layer.density);
                 int nx = Mathf.CeilToInt(size.x / cell), nz = Mathf.CeilToInt(size.y / cell);
@@ -138,7 +139,7 @@ namespace CityGen
                             ? terrain.terrainData.GetSteepness((p.x - min.x) / size.x, (p.y - min.y) / size.y)
                             : Slope(grid, p);
                         if (slope < layer.slopeRange.x - 1e-3f || slope > layer.slopeRange.y + 1e-3f) continue;
-                        if (chance > layer.noiseMask.Evaluate(p.x, p.y, cfg.seed + k)) continue;
+                        if (chance > layer.noiseMask.Evaluate(p.x, p.y, noiseSeed)) continue;
                         if (roads.Hit(p, cfg.roadClearance)) continue;
                         if (cfg.avoidCities && cityAreas.Any(a => (p - a.center).sqrMagnitude < a.radius * a.radius)) continue;
                         if (built.At(p).Any(r => r.Contains(p))) continue;

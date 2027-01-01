@@ -25,6 +25,10 @@ Under **Procedural Trees**, each layer has a prefab, a density, and range slider
 **Apply Trees Only**, or leave **Apply On Generate** ticked. On a Unity Terrain the
 prefab needs a MeshRenderer or LODGroup on its root. Trees you paint yourself are kept.
 
+## Noise preview
+Expand a layer's **Noise Mask** and tick **Enabled** to see it in black and white over the
+terrain, seen from above. White is where the layer appears in full.
+
 ## How it behaves
 - **Unity Terrain:** the city is cut into your terrain itself, so you can sculpt it
   with the brushes at any time. Click **Generate Cities** again (or use Auto Update)
